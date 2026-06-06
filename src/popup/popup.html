@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>X 互动账本</title>
+</head>
+<body>
+  <header>
+    <h1>X 互动账本</h1>
+    <div class="muted" id="totalLine">—</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="records">最近记录</button>
+    <button class="tab" data-tab="stats">账号统计</button>
+  </nav>
+
+  <!-- 筛选区 -->
+  <section class="filters">
+    <input id="fHandle" type="text" placeholder="按账号 handle 筛选…" />
+    <select id="fType">
+      <option value="">全部类型</option>
+      <option value="like">点赞</option>
+      <option value="retweet">转发</option>
+      <option value="reply">评论</option>
+      <option value="quote">引用</option>
+      <option value="bookmark">收藏</option>
+    </select>
+    <select id="fRange">
+      <option value="all">全部时间</option>
+      <option value="today">今天</option>
+      <option value="7d">近 7 天</option>
+      <option value="30d">近 30 天</option>
+    </select>
+  </section>
+
+  <!-- 记录列表 -->
+  <section id="tabRecords" class="panel">
+    <div id="recordList" class="list"></div>
+  </section>
+
+  <!-- 账号统计 -->
+  <section id="tabStats" class="panel hidden">
+    <div id="statsList" class="list"></div>
+  </section>
+
+  <footer>
+    <button id="btnJson" class="btn">导出 JSON</button>
+    <button id="btnCsv" class="btn">导出 CSV</button>
+    <button id="btnClear" class="btn danger">清空</button>
+  </footer>
+
+  <script src="../common/schema.js"></script>
+  <script src="../common/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
