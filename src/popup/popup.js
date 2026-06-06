@@ -4,7 +4,11 @@
   const storage = window.XIB.storage;
 
   const $ = (id) => document.getElementById(id);
+  const AUTO_SYNC_MS = 1500;
   let allRecords = [];
+  let debugEvents = [];
+  let recordsSignature = '';
+  let debugSignature = '';
 
   // —— 时间范围 ——
   function rangeStart(key) {
@@ -32,9 +36,42 @@
     const p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
+  function fmtClock(ts) {
+    const d = new Date(ts);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+  function normalizeRecords(records) {
+    return Array.isArray(records) ? records.filter(Boolean) : [];
+  }
+  function makeSignature(records) {
+    return `${records.length}:${records.map((r) => `${r.id || ''}:${r.status || ''}`).join('|')}`;
+  }
+  function setRecords(records, force) {
+    const next = normalizeRecords(records);
+    const sig = makeSignature(next);
+    if (!force && sig === recordsSignature) return;
+    allRecords = next;
+    recordsSignature = sig;
+    renderAll();
+  }
+  function setDebugEvents(events, force) {
+    const next = normalizeRecords(events);
+    const sig = makeSignature(next);
+    if (!force && sig === debugSignature) return;
+    debugEvents = next;
+    debugSignature = sig;
+    renderDebug();
+  }
+  async function syncFromStorage(force) {
+    setRecords(await storage.getAll(), force);
+  }
+  async function syncDebugFromStorage(force) {
+    if (storage.getDebug) setDebugEvents(await storage.getDebug(), force);
   }
 
   // —— 渲染：记录列表 ——
@@ -92,10 +129,43 @@
     }).join('');
   }
 
+  function renderDebug() {
+    const box = $('debugList');
+    if (!box) return;
+    const rows = debugEvents.slice().sort((a, b) => b.createdAt - a.createdAt);
+    if (!rows.length) { box.innerHTML = '<div class="empty">暂无诊断事件。刷新 X 页面后应看到 capture_started。</div>'; return; }
+    box.innerHTML = rows.map((e) => {
+      const parts = [
+        e.testid ? `testid=${e.testid}` : '',
+        e.type ? `type=${e.type}` : '',
+        e.status ? `status=${e.status}` : '',
+        e.handle ? `@${e.handle}` : '',
+        e.tweetId ? `tweetId=${e.tweetId}` : '',
+        e.noteLength != null ? `noteLength=${e.noteLength}` : '',
+        e.articleFound === false ? 'articleFound=false' : ''
+      ].filter(Boolean).join(' · ');
+      const target = e.target ? [
+        e.target.testid ? `target.testid=${e.target.testid}` : '',
+        e.target.role ? `role=${e.target.role}` : '',
+        e.target.ariaLabel ? `aria=${e.target.ariaLabel}` : '',
+        e.target.text ? `text=${e.target.text}` : ''
+      ].filter(Boolean).join(' · ') : '';
+      return `
+        <div class="debug-item">
+          <div><span class="debug-stage">${esc(e.stage || 'event')}</span>
+            <span class="handle">${fmtTime(e.createdAt)}</span></div>
+          ${parts ? `<div class="debug-meta">${esc(parts)}</div>` : ''}
+          ${target ? `<div class="debug-meta">${esc(target)}</div>` : ''}
+        </div>`;
+    }).join('');
+  }
+
   function renderAll() {
     $('totalLine').textContent = `共 ${allRecords.length} 条记录 · 当前筛选 ${applyFilters().length} 条`;
+    $('liveLine').textContent = `实时更新中 · 最近刷新 ${fmtClock(Date.now())}`;
     renderRecords();
     renderStats();
+    renderDebug();
   }
 
   // —— 导出 ——
@@ -135,6 +205,7 @@
         const tab = t.dataset.tab;
         $('tabRecords').classList.toggle('hidden', tab !== 'records');
         $('tabStats').classList.toggle('hidden', tab !== 'stats');
+        $('tabDebug').classList.toggle('hidden', tab !== 'debug');
       }));
     $('btnJson').addEventListener('click', exportJson);
     $('btnCsv').addEventListener('click', exportCsv);
@@ -145,19 +216,31 @@
         renderAll();
       }
     });
+    const debugClear = $('btnDebugClear');
+    if (debugClear) debugClear.addEventListener('click', async () => {
+      if (storage.clearDebug) await storage.clearDebug();
+      setDebugEvents([], true);
+    });
   }
 
   async function init() {
     bind();
-    allRecords = await storage.getAll();
-    renderAll();
+    await syncFromStorage(true);
+    await syncDebugFromStorage(true);
     // 面板打开时若后台有新写入，实时刷新
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.xib_records) {
-        allRecords = changes.xib_records.newValue || [];
-        renderAll();
+        setRecords(changes.xib_records.newValue, false);
+      }
+      if (area === 'local' && changes.xib_debug_events) {
+        setDebugEvents(changes.xib_debug_events.newValue, false);
       }
     });
+    // 兜底同步：有些浏览器/扩展页面状态下可能漏掉一次 onChanged。
+    setInterval(() => {
+      syncFromStorage(false);
+      syncDebugFromStorage(false);
+    }, AUTO_SYNC_MS);
   }
 
   document.addEventListener('DOMContentLoaded', init);

@@ -9,8 +9,10 @@
 }
 * { box-sizing: border-box; }
 body {
-  width: 420px;
-  max-height: 600px;
+  width: 100vw;
+  min-width: 320px;
+  height: 100vh;
+  min-height: 520px;
   margin: 0;
   font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   color: var(--fg);
@@ -24,6 +26,22 @@ header {
 h1 { font-size: 15px; margin: 0; }
 .muted { color: var(--muted); font-size: 12px; }
 .hidden { display: none !important; }
+.live-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #00ba7c;
+  box-shadow: 0 0 0 3px rgba(0, 186, 124, 0.14);
+  flex: 0 0 auto;
+}
 
 .tabs { display: flex; gap: 6px; padding: 0 12px; }
 .tab {
@@ -41,7 +59,7 @@ h1 { font-size: 15px; margin: 0; }
   border-radius: 7px; background: var(--chip); color: var(--fg);
 }
 
-.panel { overflow-y: auto; flex: 1; min-height: 220px; }
+.panel { overflow-y: auto; flex: 1; min-height: 0; }
 .list { padding: 6px 0; }
 
 .item {
@@ -76,6 +94,19 @@ h1 { font-size: 15px; margin: 0; }
 }
 .stat-counts { color: var(--muted); font-size: 12px; }
 .stat-total { font-weight: 700; font-size: 14px; }
+
+.debug-actions { padding: 8px 12px 2px; }
+.debug-item {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.debug-stage { font-weight: 700; }
+.debug-meta {
+  color: var(--muted);
+  margin-top: 2px;
+  word-break: break-word;
+}
 
 .empty { text-align: center; color: var(--muted); padding: 30px 12px; }
 

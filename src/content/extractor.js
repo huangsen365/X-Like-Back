@@ -11,12 +11,13 @@ window.XIB = window.XIB || {};
     let best = null;
     for (const a of links) {
       const href = a.getAttribute('href') || '';
-      const m = href.match(/^\/([^/]+)\/status\/(\d+)/);
+      const m = href.match(/^(?:https?:\/\/(?:x|twitter)\.com)?\/([^/]+)\/status\/(\d+)/);
       if (!m) continue;
+      const cleanPath = href.replace(/^https?:\/\/(?:x|twitter)\.com/, '').split('?')[0];
       const hit = {
         handle: m[1],
         tweetId: m[2],
-        tweetUrl: ORIGIN + href.split('?')[0],
+        tweetUrl: ORIGIN + cleanPath,
         hasTime: !!a.querySelector('time')
       };
       if (hit.hasTime) return hit; // 最佳

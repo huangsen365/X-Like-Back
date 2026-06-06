@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XIB Browser E2E</title>
+  <link rel="stylesheet" href="../src/popup/popup.css" />
+  <style>
+    body {
+      width: 100vw;
+      display: grid;
+      grid-template-columns: minmax(420px, 1fr) 430px;
+      min-height: 100vh;
+    }
+    .x-page {
+      padding: 18px;
+      border-right: 1px solid #eff3f4;
+      overflow: auto;
+    }
+    .x-page h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+    article[data-testid="tweet"] {
+      max-width: 560px;
+      border: 1px solid #cfd9de;
+      border-radius: 12px;
+      padding: 14px;
+      background: #fff;
+    }
+    .x-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .x-actions button,
+    .composer button {
+      border: 1px solid #cfd9de;
+      background: #f7f9f9;
+      border-radius: 999px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    .composer {
+      max-width: 560px;
+      margin-top: 12px;
+      display: none;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .composer.open {
+      display: grid;
+    }
+    [data-testid="tweetTextarea_0"] {
+      min-height: 76px;
+      border: 1px solid #cfd9de;
+      border-radius: 10px;
+      padding: 10px;
+      outline: none;
+      white-space: pre-wrap;
+    }
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <main class="x-page">
+    <h2>仿 X 页面</h2>
+    <article data-testid="tweet">
+      <div data-testid="User-Name">
+        <span>Alice</span>
+        <span>@alice</span>
+      </div>
+      <a href="/alice/status/1234567890123456789"><time datetime="2026-06-06">刚刚</time></a>
+      <div data-testid="tweetText">hello from browser e2e</div>
+      <div class="x-actions">
+        <button id="likeBtn" data-testid="like" type="button">点赞</button>
+        <button id="replyBtn" data-testid="reply" type="button">回复</button>
+      </div>
+    </article>
+    <section id="replyComposer" class="composer">
+      <div id="replyText" data-testid="tweetTextarea_0" contenteditable="true"></div>
+      <button id="sendReplyBtn" data-testid="tweetButtonInline" type="button">发送回复</button>
+    </section>
+  </main>
+
+  <aside class="side-panel">
+    <header>
+      <h1>X 互动账本</h1>
+      <div class="muted" id="totalLine">-</div>
+      <div class="live-line">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="liveLine">实时等待本地记录变化</span>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="records">最近记录</button>
+      <button class="tab" data-tab="stats">账号统计</button>
+      <button class="tab" data-tab="debug">诊断</button>
+    </nav>
+
+    <section class="filters">
+      <input id="fHandle" type="text" placeholder="按账号 handle 筛选..." />
+      <select id="fType">
+        <option value="">全部类型</option>
+        <option value="like">点赞</option>
+        <option value="retweet">转发</option>
+        <option value="reply">评论</option>
+        <option value="quote">引用</option>
+        <option value="bookmark">收藏</option>
+      </select>
+      <select id="fRange">
+        <option value="all">全部时间</option>
+        <option value="today">今天</option>
+        <option value="7d">近 7 天</option>
+        <option value="30d">近 30 天</option>
+      </select>
+    </section>
+
+    <section id="tabRecords" class="panel">
+      <div id="recordList" class="list"></div>
+    </section>
+
+    <section id="tabStats" class="panel hidden">
+      <div id="statsList" class="list"></div>
+    </section>
+
+    <section id="tabDebug" class="panel hidden">
+      <div class="debug-actions">
+        <button id="btnDebugClear" class="btn">清空诊断</button>
+      </div>
+      <div id="debugList" class="list"></div>
+    </section>
+
+    <footer>
+      <button id="btnJson" class="btn">导出 JSON</button>
+      <button id="btnCsv" class="btn">导出 CSV</button>
+      <button id="btnClear" class="btn danger">清空</button>
+    </footer>
+  </aside>
+
+  <script>
+    (function () {
+      const store = { xib_records: [], xib_debug_events: [] };
+      const listeners = [];
+      window.__xibE2EStore = store;
+      window.chrome = {
+        storage: {
+          local: {
+            get(key, cb) {
+              const keys = Array.isArray(key) ? key : [key];
+              const out = {};
+              for (const k of keys) out[k] = structuredClone(store[k]);
+              cb(out);
+            },
+            set(next, cb) {
+              const changes = {};
+              for (const [key, value] of Object.entries(next)) {
+                changes[key] = {
+                  oldValue: structuredClone(store[key]),
+                  newValue: structuredClone(value)
+                };
+                store[key] = structuredClone(value);
+              }
+              if (cb) cb();
+              for (const listener of listeners) listener(changes, 'local');
+            }
+          },
+          onChanged: {
+            addListener(cb) {
+              listeners.push(cb);
+            }
+          }
+        }
+      };
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const likeBtn = document.getElementById('likeBtn');
+        likeBtn.addEventListener('click', () => {
+          setTimeout(() => {
+            likeBtn.dataset.testid = likeBtn.dataset.testid === 'like' ? 'unlike' : 'like';
+            likeBtn.textContent = likeBtn.dataset.testid === 'like' ? '点赞' : '已点赞';
+          }, 250);
+        });
+
+        document.getElementById('replyBtn').addEventListener('click', () => {
+          document.getElementById('replyComposer').classList.add('open');
+          document.getElementById('replyText').focus();
+        });
+
+        document.getElementById('sendReplyBtn').addEventListener('click', () => {
+          document.getElementById('replyComposer').classList.remove('open');
+        });
+      });
+    })();
+  </script>
+  <script src="../src/common/schema.js"></script>
+  <script src="../src/common/storage.js"></script>
+  <script src="../src/content/extractor.js"></script>
+  <script src="../src/content/capture.js"></script>
+  <script src="../src/content/content.js"></script>
+  <script src="../src/popup/popup.js"></script>
+</body>
+</html>

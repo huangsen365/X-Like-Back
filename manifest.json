@@ -3,14 +3,19 @@
   "name": "X 互动账本 (X Interaction Ledger)",
   "version": "0.1.0",
   "description": "本地静默记录你在 X 上的真实互动（点赞/转发/评论/引用/收藏），帮你看清把互动价值贡献给了谁。数据仅存本地，不自动互动，不上传。",
-  "permissions": ["storage", "unlimitedStorage"],
+  "permissions": ["storage", "unlimitedStorage", "sidePanel"],
   "host_permissions": [
     "https://x.com/*",
     "https://twitter.com/*"
   ],
   "action": {
-    "default_title": "X 互动账本",
-    "default_popup": "src/popup/popup.html"
+    "default_title": "打开 X 互动账本侧边栏"
+  },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "side_panel": {
+    "default_path": "src/popup/popup.html"
   },
   "content_scripts": [
     {

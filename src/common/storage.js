@@ -3,17 +3,20 @@
 window.XIB = window.XIB || {};
 (function () {
   const KEY = 'xib_records';
+  const DEBUG_KEY = 'xib_debug_events';
+  const DEBUG_LIMIT = 80;
   let chain = Promise.resolve();
+  let debugChain = Promise.resolve();
 
-  function getAll() {
+  function getKey(key) {
     return new Promise((resolve) => {
-      chrome.storage.local.get(KEY, (o) => resolve((o && o[KEY]) || []));
+      chrome.storage.local.get(key, (o) => resolve((o && o[key]) || []));
     });
   }
 
-  function setAll(arr) {
+  function setKey(key, arr) {
     return new Promise((resolve) => {
-      chrome.storage.local.set({ [KEY]: arr }, () => resolve());
+      chrome.storage.local.set({ [key]: arr }, () => resolve());
     });
   }
 
@@ -24,26 +27,37 @@ window.XIB = window.XIB || {};
     chain = next.catch(() => {});
     return next;
   }
+  function enqueueDebug(fn) {
+    const next = debugChain.then(fn, fn);
+    debugChain = next.catch(() => {});
+    return next;
+  }
 
   XIB.storage = {
-    getAll,
+    getAll() {
+      return getKey(KEY);
+    },
+
+    getDebug() {
+      return getKey(DEBUG_KEY);
+    },
 
     add(rec) {
       return enqueue(async () => {
-        const a = await getAll();
+        const a = await getKey(KEY);
         a.push(rec);
-        await setAll(a);
+        await setKey(KEY, a);
         return rec;
       });
     },
 
     update(id, patch) {
       return enqueue(async () => {
-        const a = await getAll();
+        const a = await getKey(KEY);
         const i = a.findIndex((r) => r.id === id);
         if (i >= 0) {
           a[i] = Object.assign({}, a[i], patch);
-          await setAll(a);
+          await setKey(KEY, a);
         }
         return a[i];
       });
@@ -51,14 +65,31 @@ window.XIB = window.XIB || {};
 
     remove(id) {
       return enqueue(async () => {
-        const a = await getAll();
-        await setAll(a.filter((r) => r.id !== id));
+        const a = await getKey(KEY);
+        await setKey(KEY, a.filter((r) => r.id !== id));
       });
     },
 
     clear() {
       return enqueue(async () => {
-        await setAll([]);
+        await setKey(KEY, []);
+      });
+    },
+
+    debug(event) {
+      return enqueueDebug(async () => {
+        const a = await getKey(DEBUG_KEY);
+        a.push(Object.assign({
+          id: 'xib-debug-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+          createdAt: Date.now()
+        }, event || {}));
+        await setKey(DEBUG_KEY, a.slice(-DEBUG_LIMIT));
+      });
+    },
+
+    clearDebug() {
+      return enqueueDebug(async () => {
+        await setKey(DEBUG_KEY, []);
       });
     }
   };

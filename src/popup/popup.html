@@ -10,11 +10,16 @@
   <header>
     <h1>X 互动账本</h1>
     <div class="muted" id="totalLine">—</div>
+    <div class="live-line">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span id="liveLine">实时等待本地记录变化</span>
+    </div>
   </header>
 
   <nav class="tabs">
     <button class="tab active" data-tab="records">最近记录</button>
     <button class="tab" data-tab="stats">账号统计</button>
+    <button class="tab" data-tab="debug">诊断</button>
   </nav>
 
   <!-- 筛选区 -->
@@ -44,6 +49,14 @@
   <!-- 账号统计 -->
   <section id="tabStats" class="panel hidden">
     <div id="statsList" class="list"></div>
+  </section>
+
+  <!-- 诊断日志 -->
+  <section id="tabDebug" class="panel hidden">
+    <div class="debug-actions">
+      <button id="btnDebugClear" class="btn">清空诊断</button>
+    </div>
+    <div id="debugList" class="list"></div>
   </section>
 
   <footer>
