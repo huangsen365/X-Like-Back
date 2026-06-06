@@ -55,3 +55,7 @@ src/
 - **互惠评分 / 关系权重**：当前只记「我→对方」的出向互动；接入「对方→我」即可算双向比。
 - **趋势分析**：记录含 `createdAt`，可按时间窗聚合。
 - 数据量大时可将 `storage.js` 后端从 `storage.local` 换为 IndexedDB（接口已抽象）。
+
+## License
+
+MIT
